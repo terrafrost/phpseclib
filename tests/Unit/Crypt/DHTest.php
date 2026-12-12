@@ -311,4 +311,27 @@ Q3ADAIcv9LEmTBnSAOsCs1K9ExAmSv/T2/4+9dW28UYb+p/uV477d1wf+nCWS6VU
             }
         }
     }
+
+    public function testPrimeSizeLimit()
+    {
+        $prime = new BigInteger("\x80" . str_repeat("\0", 1248) . "\x01", 256); // 10000 bits
+        $this->assertInstanceOf(Parameters::class, DH::createParameters($prime, new BigInteger(2)));
+
+        $prime = new BigInteger("\x80" . str_repeat("\0", 1249) . "\x01", 256); // 10008 bits
+        $this->expectException(\RuntimeException::class);
+        DH::createParameters($prime, new BigInteger(2));
+    }
+
+    public function testPrimeSizeLimitOnLoad()
+    {
+        $prime = new BigInteger("\x80" . str_repeat("\0", 1249) . "\x01", 256); // 10008 bits
+        $p = $prime->toBytes(true);
+        $body = "\x02\x82" . pack('n', strlen($p)) . $p . "\x02\x01\x02";
+        $params = "-----BEGIN DH PARAMETERS-----\r\n" .
+                  chunk_split(base64_encode("\x30\x82" . pack('n', strlen($body)) . $body), 64) .
+                  "-----END DH PARAMETERS-----\r\n";
+
+        $this->expectException(\RuntimeException::class);
+        DH::load($params);
+    }
 }

@@ -8,11 +8,13 @@
 
 namespace phpseclib3\Tests\Unit\Crypt\DSA;
 
+use phpseclib3\Crypt\DSA;
 use phpseclib3\Crypt\DSA\Parameters;
 use phpseclib3\Crypt\DSA\PrivateKey;
 use phpseclib3\Crypt\DSA\PublicKey;
 use phpseclib3\Crypt\PublicKeyLoader;
 use phpseclib3\Exception\NoKeyLoadedException;
+use phpseclib3\Math\BigInteger;
 use phpseclib3\Tests\PhpseclibTestCase;
 
 class LoadDSAKeyTest extends PhpseclibTestCase
@@ -311,5 +313,29 @@ Mf7Jz8+drwf9tboRi44=
     {
         $this->expectException(NoKeyLoadedException::class);
         PublicKeyLoader::load($key);
+    }
+
+    private static function rawKey($pBits, $qBits)
+    {
+        return [
+            'p' => new BigInteger("\x80" . str_repeat("\0", $pBits / 8 - 2) . "\x01", 256),
+            'q' => new BigInteger("\x80" . str_repeat("\0", $qBits / 8 - 2) . "\x01", 256),
+            'g' => new BigInteger(2),
+            'y' => new BigInteger(2)
+        ];
+    }
+
+    public function testPSizeLimit()
+    {
+        $this->assertInstanceOf(PublicKey::class, DSA::loadFormat('Raw', self::rawKey(10000, 256)));
+
+        $this->expectException(\RuntimeException::class);
+        DSA::loadFormat('Raw', self::rawKey(10008, 256));
+    }
+
+    public function testQSizeLimit()
+    {
+        $this->expectException(\RuntimeException::class);
+        DSA::loadFormat('Raw', self::rawKey(2048, 264));
     }
 }
