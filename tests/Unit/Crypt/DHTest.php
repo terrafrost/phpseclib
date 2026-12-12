@@ -330,6 +330,7 @@ Q3ADAIcv9LEmTBnSAOsCs1K9ExAmSv/T2/4+9dW28UYb+p/uV477d1wf+nCWS6VU
     public function testPrimeSizeLimit(): void
     {
         $prime = new BigInteger("\x80" . str_repeat("\0", 1248) . "\x01", 256); // 10000 bits
+        // @phpstan-ignore method.alreadyNarrowedType (A 10000-bit prime must not trip the limit; without an assertion the expectException() below would also pass if it did.)
         $this->assertInstanceOf(Parameters::class, DH::createParameters($prime, new BigInteger(2)));
 
         $prime = new BigInteger("\x80" . str_repeat("\0", 1249) . "\x01", 256); // 10008 bits
