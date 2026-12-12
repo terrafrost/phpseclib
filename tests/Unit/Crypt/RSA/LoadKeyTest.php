@@ -1756,4 +1756,47 @@ v/Ow5T0q5gIJAiEAyS4RaI9YG8EWx/2w0T67ZUVAw8eOMB6BIUg0Xcu+3okCIBOs
             'putty non-numeric Private-Lines' => [$putty . "Private-Lines: x\n"],
         ];
     }
+
+    private static function rawKey($nBits, $eBits)
+    {
+        return [
+            'n' => new BigInteger("\x80" . str_repeat("\0", $nBits / 8 - 2) . "\x01", 256),
+            'e' => new BigInteger("\x80" . str_repeat("\0", $eBits / 8 - 2) . "\x01", 256)
+        ];
+    }
+
+    public function testModulusSizeLimit()
+    {
+        $this->assertInstanceOf(PublicKey::class, RSA::loadFormat('Raw', self::rawKey(16384, 24)));
+
+        $this->expectException(\RuntimeException::class);
+        RSA::loadFormat('Raw', self::rawKey(16392, 24));
+    }
+
+    public function testPublicExponentSizeLimit()
+    {
+        // OpenSSL only limits the exponent to 64 bits for moduli larger than 3072 bits
+        $this->assertInstanceOf(PublicKey::class, RSA::loadFormat('Raw', self::rawKey(3072, 1024)));
+        $this->assertInstanceOf(PublicKey::class, RSA::loadFormat('Raw', self::rawKey(4096, 64)));
+
+        $this->expectException(\RuntimeException::class);
+        RSA::loadFormat('Raw', self::rawKey(4096, 72));
+    }
+
+    public function testPublicExponentLargerThanModulus()
+    {
+        $this->expectException(\RuntimeException::class);
+        RSA::loadFormat('Raw', self::rawKey(2048, 2056));
+    }
+
+    public function testOversizedKeyInOpenSSHFormat()
+    {
+        $key = self::rawKey(4096, 72);
+        $e = $key['e']->toBytes(true);
+        $n = $key['n']->toBytes(true);
+        $key = 'ssh-rsa ' . base64_encode(pack('Na*Na*Na*', 7, 'ssh-rsa', strlen($e), $e, strlen($n), $n));
+
+        $this->expectException(\RuntimeException::class);
+        RSA::load($key);
+    }
 }
