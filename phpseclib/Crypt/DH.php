@@ -33,6 +33,7 @@ use phpseclib4\Exception\{
     BadMethodCallException,
     InvalidArgumentException,
     NoKeyLoadedException,
+    ResourceLimitException,
     UnsupportedAlgorithmException
 };
 use phpseclib4\Math\BigInteger;
@@ -88,6 +89,7 @@ abstract class DH extends AsymmetricKey
             //if (!$args[0]->isPrime()) {
             //    throw new InvalidArgumentException('The first parameter should be a prime number');
             //}
+            self::checkPrimeLength($args[0]);
             $params->prime = $args[0];
             $params->base = $args[1];
             return $params;
@@ -369,6 +371,8 @@ abstract class DH extends AsymmetricKey
      */
     protected static function onLoad(array $components): Parameters|PrivateKey|PublicKey
     {
+        self::checkPrimeLength($components['prime']);
+
         if (!isset($components['privateKey']) && !isset($components['publicKey'])) {
             $new = new Parameters();
         } elseif (isset($components['privateKey'])) {
@@ -386,6 +390,21 @@ abstract class DH extends AsymmetricKey
         }
 
         return $new;
+    }
+
+    /**
+     * Checks that the prime isn't excessively large
+     *
+     * Without this limit, computing a shared secret with a large enough prime can take minutes. OpenSSL uses the same limit:
+     *
+     * https://github.com/openssl/openssl/blob/openssl-3.4.0/crypto/dh/dh_key.c#L47-L56
+     * https://github.com/openssl/openssl/blob/openssl-3.4.0/include/openssl/dh.h#L97-L99
+     */
+    private static function checkPrimeLength(BigInteger $prime): void
+    {
+        if ($prime->getLength() > 10000) {
+            throw new ResourceLimitException('Primes larger than 10000 bits are not supported');
+        }
     }
 
     /**

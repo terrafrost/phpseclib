@@ -33,7 +33,12 @@ namespace phpseclib4\Crypt;
 
 use phpseclib4\Crypt\Common\AsymmetricKey;
 use phpseclib4\Crypt\DSA\{Parameters, PrivateKey, PublicKey};
-use phpseclib4\Exception\{BadConfigurationException, BadMethodCallException, InvalidArgumentException};
+use phpseclib4\Exception\{
+    BadConfigurationException,
+    BadMethodCallException,
+    InvalidArgumentException,
+    ResourceLimitException
+};
 use phpseclib4\Math\BigInteger;
 
 /**
@@ -258,6 +263,15 @@ abstract class DSA extends AsymmetricKey
         }
         if (isset($components['y']) && ($components['y']->compare($one) <= 0 || $components['y']->compare($p) >= 0)) {
             throw new \UnexpectedValueException('The DSA public key is out of range');
+        }
+        // OpenSSL limits p to 10000 bits and requires that q be 160, 224 or 256 bits:
+        // https://github.com/openssl/openssl/blob/openssl-3.4.0/crypto/dsa/dsa_ossl.c#L371-L381
+        // without these limits, verifying a signature with a large enough key can take minutes
+        if ($p->getLength() > 10000) {
+            throw new ResourceLimitException('Values of p larger than 10000 bits are not supported');
+        }
+        if ($q->getLength() > 256) {
+            throw new ResourceLimitException('Values of q larger than 256 bits are not supported');
         }
 
         if (!isset($components['x']) && !isset($components['y'])) {
