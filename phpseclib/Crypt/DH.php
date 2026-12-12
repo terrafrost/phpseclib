@@ -34,6 +34,7 @@ use phpseclib4\Exception\{
     InvalidArgumentException,
     NoKeyLoadedException,
     ResourceLimitException,
+    UnexpectedValueException,
     UnsupportedAlgorithmException
 };
 use phpseclib4\Math\BigInteger;
@@ -316,7 +317,7 @@ abstract class DH extends AsymmetricKey
                         $size = $curveName == 'Curve25519' ? 32 : 56;
                         // throw exception if hash_equals is false, otherwise, return $point
                         if (hash_equals(str_repeat("\0", $size), $point)) {
-                            throw new \UnexpectedValueException('All-zero shared secret detected (points order is too small)');
+                            throw new UnexpectedValueException('All-zero shared secret detected (points order is too small)');
                         }
                         return $point;
                     }

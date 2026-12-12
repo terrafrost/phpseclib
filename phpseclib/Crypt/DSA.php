@@ -37,6 +37,7 @@ use phpseclib4\Exception\{
     BadConfigurationException,
     BadMethodCallException,
     InvalidArgumentException,
+    KeyConstraintException,
     ResourceLimitException
 };
 use phpseclib4\Math\BigInteger;
@@ -256,13 +257,13 @@ abstract class DSA extends AsymmetricKey
         $q = $components['q'];
         $g = $components['g'];
         if ($p->compare($one) <= 0 || $q->compare($one) <= 0 || $g->compare($one) <= 0 || $g->compare($p) >= 0) {
-            throw new \UnexpectedValueException('DSA parameters are out of range');
+            throw new KeyConstraintException('DSA parameters are out of range');
         }
         if (isset($components['x']) && ($components['x']->compare(new BigInteger()) <= 0 || $components['x']->compare($q) >= 0)) {
-            throw new \UnexpectedValueException('The DSA private key is out of range');
+            throw new KeyConstraintException('The DSA private key is out of range');
         }
         if (isset($components['y']) && ($components['y']->compare($one) <= 0 || $components['y']->compare($p) >= 0)) {
-            throw new \UnexpectedValueException('The DSA public key is out of range');
+            throw new KeyConstraintException('The DSA public key is out of range');
         }
         // OpenSSL limits p to 10000 bits and requires that q be 160, 224 or 256 bits:
         // https://github.com/openssl/openssl/blob/openssl-3.4.0/crypto/dsa/dsa_ossl.c#L371-L381

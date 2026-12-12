@@ -19,6 +19,7 @@ use phpseclib4\Crypt\EC;
 use phpseclib4\Exception\BadConfigurationException;
 use phpseclib4\Exception\NoKeyLoadedException;
 use phpseclib4\Exception\ResourceLimitException;
+use phpseclib4\Exception\UnexpectedValueException;
 use phpseclib4\Math\BigInteger;
 use phpseclib4\Tests\PhpseclibTestCase;
 
@@ -319,7 +320,7 @@ Q3ADAIcv9LEmTBnSAOsCs1K9ExAmSv/T2/4+9dW28UYb+p/uV477d1wf+nCWS6VU
                     strlen($secret),
                     $secret === str_repeat("\0", 32) ? 'all zero' : bin2hex($secret)
                 ));
-            } catch (\UnexpectedValueException $e) {
+            } catch (UnexpectedValueException $e) {
                 // @phpstan-ignore method.alreadyNarrowedType (Mark the expected invalid-secret rejection.)
                 $this->assertTrue(true);
             }
