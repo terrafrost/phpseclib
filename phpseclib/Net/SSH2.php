@@ -1883,6 +1883,14 @@ class Net_SSH2
             $gBytes = $this->_string_shift($response, $gLength);
             $g = new Math_BigInteger($gBytes, -256);
 
+            // the server could send a group of any size, ignoring the sizes we asked for. OpenSSH rejects such groups:
+            // https://github.com/openssh/openssh-portable/blob/V_9_9_P1/kexgexc.c#L109-L113
+            $primeBits = $prime->getLength();
+            if ($primeBits < $this->kex_dh_group_size_min || $primeBits > $this->kex_dh_group_size_max) {
+                user_error('Diffie-Hellman group size is out of range');
+                return $this->_disconnect(NET_SSH2_DISCONNECT_KEY_EXCHANGE_FAILED);
+            }
+
             $exchange_hash_rfc4419 = pack(
                 'a*Na*Na*',
                 $dh_group_sizes_packed,
@@ -5490,6 +5498,15 @@ class Net_SSH2
                 $temp = unpack('Nlength', $this->_string_shift($server_public_host_key, 4));
                 $y = new Math_BigInteger($this->_string_shift($server_public_host_key, $temp['length']), -256);
 
+                // ssh-dss uses FIPS 186-2 DSA, where q is 160 bits, and r and s are 160 bits:
+                // https://www.rfc-editor.org/rfc/rfc4253#section-6.6
+                // OpenSSL limits p to 10000 bits:
+                // https://github.com/openssl/openssl/blob/openssl-3.4.0/crypto/dsa/dsa_ossl.c#L371-L381
+                if ($p->getLength() > 10000 || $q->getLength() > 160) {
+                    user_error('Server host key is too large');
+                    return $this->_disconnect(NET_SSH2_DISCONNECT_HOST_KEY_NOT_VERIFIABLE);
+                }
+
                 /* The value for 'dss_signature_blob' is encoded as a string containing
                    r, followed by s (which are 160-bit integers, without lengths or
                    padding, unsigned, and in network byte order). */
@@ -5548,6 +5565,16 @@ class Net_SSH2
                 $rawN = $this->_string_shift($server_public_host_key, $temp['length']);
                 $n = new Math_BigInteger($rawN, -256);
                 $nLength = strlen(ltrim($rawN, "\0"));
+
+                // the same limits that Crypt_RSA::_isAcceptableKeySize() uses. these are OpenSSL's:
+                // https://github.com/openssl/openssl/blob/openssl-3.4.0/crypto/rsa/rsa_ossl.c#L714-L730
+                switch (true) {
+                    case $n->getLength() > 16384:
+                    case $e->compare($n) >= 0:
+                    case $n->getLength() > 3072 && $e->getLength() > 64:
+                        user_error('Server host key is too large');
+                        return $this->_disconnect(NET_SSH2_DISCONNECT_HOST_KEY_NOT_VERIFIABLE);
+                }
 
                 /*
                 if (strlen($signature) < 4) {
