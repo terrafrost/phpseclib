@@ -1803,6 +1803,10 @@ class RSA
             $components = $this->_parseKey($key, $type);
         }
 
+        if ($components !== false && !$this->_isAcceptableKeySize($components)) {
+            $components = false;
+        }
+
         if ($components === false) {
             $this->comment = null;
             $this->modulus = null;
@@ -1867,6 +1871,34 @@ class RSA
     }
 
     /**
+     * Checks that the modulus and the public exponent aren't excessively large
+     *
+     * Signature verification with a large enough key can take minutes. The limits are OpenSSL's:
+     *
+     * https://github.com/openssl/openssl/blob/openssl-3.4.0/crypto/rsa/rsa_ossl.c#L714-L730
+     * https://github.com/openssl/openssl/blob/openssl-3.4.0/include/openssl/rsa.h#L39-L57
+     *
+     * @access private
+     * @param array $components
+     * @return bool
+     */
+    function _isAcceptableKeySize($components)
+    {
+        $nLength = $components['modulus']->getLength();
+        if ($nLength > 16384) {
+            return false;
+        }
+        if (!isset($components['publicExponent']) || !is_object($components['publicExponent'])) {
+            return true;
+        }
+        $e = $components['publicExponent'];
+        if ($e->compare($components['modulus']) >= 0) {
+            return false;
+        }
+        return $nLength <= 3072 || $e->getLength() <= 64;
+    }
+
+    /**
      * Defines the public key
      *
      * Some private key formats define the public exponent and some don't.  Those that don't define it are problematic when
@@ -1916,7 +1948,7 @@ class RSA
             $components = $this->_parseKey($key, $type);
         }
 
-        if ($components === false) {
+        if ($components === false || !$this->_isAcceptableKeySize($components)) {
             return false;
         }
 

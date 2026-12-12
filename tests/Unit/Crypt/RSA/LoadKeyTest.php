@@ -763,4 +763,47 @@ ckL9SmrZMjBFy018kLDOuh7N5rcxFpuX7VVkCj1Q4PX1FbuDBZAq03Ngd59LG8j/
 jTzMU4Qamw1/CyFh8p4vdWEAsg==
 -----END ENCRYPTED PRIVATE KEY-----'));
     }
+
+    private function rawKey($nBits, $eBits)
+    {
+        return array(
+            'n' => new BigInteger("\x80" . str_repeat("\0", $nBits / 8 - 2) . "\x01", 256),
+            'e' => new BigInteger("\x80" . str_repeat("\0", $eBits / 8 - 2) . "\x01", 256)
+        );
+    }
+
+    public function testModulusSizeLimit()
+    {
+        $rsa = new RSA();
+        $this->assertTrue($rsa->loadKey($this->rawKey(16384, 24), RSA::PUBLIC_FORMAT_RAW));
+        $this->assertFalse($rsa->loadKey($this->rawKey(16392, 24), RSA::PUBLIC_FORMAT_RAW));
+
+        $rsa = new RSA();
+        $this->assertFalse($rsa->setPublicKey($this->rawKey(16392, 24), RSA::PUBLIC_FORMAT_RAW));
+    }
+
+    public function testPublicExponentSizeLimit()
+    {
+        $rsa = new RSA();
+        // OpenSSL only limits the exponent to 64 bits for moduli larger than 3072 bits
+        $this->assertTrue($rsa->loadKey($this->rawKey(3072, 1024), RSA::PUBLIC_FORMAT_RAW));
+        $this->assertTrue($rsa->loadKey($this->rawKey(4096, 64), RSA::PUBLIC_FORMAT_RAW));
+        $this->assertFalse($rsa->loadKey($this->rawKey(4096, 72), RSA::PUBLIC_FORMAT_RAW));
+        // the exponent can't be larger than the modulus
+        $this->assertFalse($rsa->loadKey($this->rawKey(2048, 2056), RSA::PUBLIC_FORMAT_RAW));
+
+        $rsa = new RSA();
+        $this->assertFalse($rsa->setPublicKey($this->rawKey(4096, 72), RSA::PUBLIC_FORMAT_RAW));
+    }
+
+    public function testOversizedKeyInOpenSSHFormat()
+    {
+        $key = $this->rawKey(4096, 72);
+        $e = $key['e']->toBytes(true);
+        $n = $key['n']->toBytes(true);
+        $key = 'ssh-rsa ' . base64_encode(pack('Na*Na*Na*', 7, 'ssh-rsa', strlen($e), $e, strlen($n), $n));
+
+        $rsa = new RSA();
+        $this->assertFalse($rsa->loadKey($key));
+    }
 }
