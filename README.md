@@ -85,7 +85,7 @@ Need Support?
 
 ## Additional Thanks
 
-- <a href="https://floss.fund"><img src="https://floss.fund/static/badge.svg" alt="FLOSS/fund badge" height="20px" /></a>
+- <a href="https://floss.fund"><img src="https://floss.fund/static/badge.svg" alt="FLOSS/fund badge" height="20px" align="absmiddle" /></a>
 - [HeroDevs](https://www.herodevs.com/sustainability-fund)
 - Tidelift
 - Allan Simon
